@@ -79,8 +79,8 @@ The frontend never talks to the database directly — all data access goes throu
 ### Run locally
 
 ```bash
-git clone https://github.com/elabdevelopment/internet-tehnologije-2025-pawmatchaplikacija_2022_0411.git
-cd internet-tehnologije-2025-pawmatchaplikacija_2022_0411
+git clone https://github.com/anjanesic18/PawMatch-fullstack-app.git
+cd PawMatch-fullstack-app
 
 docker compose up --build
 ```
@@ -99,19 +99,12 @@ Once running, interactive API docs (Swagger UI) are available at:
 http://localhost:3000/api-docs
 ```
 
-## 📱 Screens
+### 📱 Screens
 
-| Onboarding | Discover (Map) | Matches & Chat |
-|---|---|---|
-| Login / Register | Swipe feed + live map with nearby pets | Match list, chat, message history |
-
-<p align="center">
-  <img width="250" alt="Login_screen" src="https://github.com/user-attachments/assets/0d1855d7-d7a3-4490-968d-259647910017" />
-  <img width="250" alt="Chat screen for messaging a matched user" src="https://github.com/user-attachments/assets/358714bc-734d-4e29-8ea3-5b4d79263cc0" />
-  <img width="250" alt="Discover screen showing nearby pets on an interactive map" src="https://github.com/user-attachments/assets/de0133bd-bc5c-4ed2-be4c-59b7f88972cd" />
-  <img width="250" alt="Matches screen listing mutual pet matches" src="https://github.com/user-attachments/assets/9f4fae61-862d-44ae-b51d-5bc86debe37a" />
-</p>
-
+| Onboarding | Discover (Map) | Matches | Chat |
+|:---:|:---:|:---:|:---:|
+| Login / Register | Swipe feed + live map with nearby pets | List of mutual matches | Message history |
+| <img width="190" alt="Login_screen" src="https://github.com/user-attachments/assets/0d1855d7-d7a3-4490-968d-259647910017" /> | <img width="190" alt="Discover screen showing nearby pets on an interactive map" src="https://github.com/user-attachments/assets/de0133bd-bc5c-4ed2-be4c-59b7f88972cd" /> | <img width="190" alt="Matches screen listing mutual pet matches" src="https://github.com/user-attachments/assets/9f4fae61-862d-44ae-b51d-5bc86debe37a" /> | <img width="190" alt="Chat screen for messaging a matched user" src="https://github.com/user-attachments/assets/358714bc-734d-4e29-8ea3-5b4d79263cc0" /> |
 
 ## 📌 About the Project
 
