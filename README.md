@@ -105,10 +105,12 @@ http://localhost:3000/api-docs
 |---|---|---|
 | Login / Register | Swipe feed + live map with nearby pets | Match list, chat, message history |
 
-<img width="572" height="812" alt="Login_screen" src="https://github.com/user-attachments/assets/0d1855d7-d7a3-4490-968d-259647910017" />
-<img width="534" height="863" alt="Chat screen for messaging a matched user" src="https://github.com/user-attachments/assets/358714bc-734d-4e29-8ea3-5b4d79263cc0" />
-<img width="561" height="870" alt="Discover screen showing nearby pets on an interactive map" src="https://github.com/user-attachments/assets/de0133bd-bc5c-4ed2-be4c-59b7f88972cd" />
-<img width="542" height="859" alt="Matches screen listing mutual pet matches" src="https://github.com/user-attachments/assets/9f4fae61-862d-44ae-b51d-5bc86debe37a" />
+<p align="center">
+  <img width="250" alt="Login_screen" src="https://github.com/user-attachments/assets/0d1855d7-d7a3-4490-968d-259647910017" />
+  <img width="250" alt="Chat screen for messaging a matched user" src="https://github.com/user-attachments/assets/358714bc-734d-4e29-8ea3-5b4d79263cc0" />
+  <img width="250" alt="Discover screen showing nearby pets on an interactive map" src="https://github.com/user-attachments/assets/de0133bd-bc5c-4ed2-be4c-59b7f88972cd" />
+  <img width="250" alt="Matches screen listing mutual pet matches" src="https://github.com/user-attachments/assets/9f4fae61-862d-44ae-b51d-5bc86debe37a" />
+</p>
 
 
 ## 📌 About the Project
