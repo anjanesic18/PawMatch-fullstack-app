@@ -101,11 +101,10 @@ http://localhost:3000/api-docs
 
 ### 📱 Screens
 
-| Onboarding | Discover (Map) | Matches | Chat |
-|:---:|:---:|:---:|:---:|
-| Login / Register | Swipe feed + live map with nearby pets | List of mutual matches | Message history |
-| <img width="190" alt="Login_screen" src="https://github.com/user-attachments/assets/0d1855d7-d7a3-4490-968d-259647910017" /> | <img width="190" alt="Discover screen showing nearby pets on an interactive map" src="https://github.com/user-attachments/assets/de0133bd-bc5c-4ed2-be4c-59b7f88972cd" /> | <img width="190" alt="Matches screen listing mutual pet matches" src="https://github.com/user-attachments/assets/9f4fae61-862d-44ae-b51d-5bc86debe37a" /> | <img width="190" alt="Chat screen for messaging a matched user" src="https://github.com/user-attachments/assets/358714bc-734d-4e29-8ea3-5b4d79263cc0" /> |
-
+| | |
+|:---:|:---:|
+| **Onboarding**<br>Login / Register<br><img width="190" alt="Login_screen" src="https://github.com/user-attachments/assets/0d1855d7-d7a3-4490-968d-259647910017" /> | **Discover (Map)**<br>Swipe feed + live map with nearby pets<br><img width="190" alt="Discover screen showing nearby pets on an interactive map" src="https://github.com/user-attachments/assets/de0133bd-bc5c-4ed2-be4c-59b7f88972cd" /> |
+| **Matches**<br>List of mutual matches<br><img width="190" alt="Matches screen listing mutual pet matches" src="https://github.com/user-attachments/assets/9f4fae61-862d-44ae-b51d-5bc86debe37a" /> | **Chat**<br>Message history<br><img width="190" alt="Chat screen for messaging a matched user" src="https://github.com/user-attachments/assets/358714bc-734d-4e29-8ea3-5b4d79263cc0" /> |
 ## 📌 About the Project
 
 The application was developed as part of university coursework — from the initial idea and Figma prototype, through database design, to full implementation of both the frontend and backend (Next.js, PostgreSQL, Drizzle ORM, authentication, matching logic, chat, admin panel, Docker setup, and API documentation).
