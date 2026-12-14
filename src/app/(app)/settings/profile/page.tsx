@@ -2,6 +2,17 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Fredoka, Figtree } from "next/font/google";
+import {
+  RiArrowLeftLine,
+  RiArrowDownSLine,
+  RiErrorWarningLine,
+  RiCheckLine,
+} from "@remixicon/react";
+import PhotoPicker from "@/components/PhotoPicker";
+
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"] });
+const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 type PetDto = {
   id: string;
@@ -15,9 +26,50 @@ type PetDto = {
   images?: string[]; // kod tebe su stringovi
 };
 
+type ImageRow = { id: string; url: string; sortOrder: number };
+
+const inputCls =
+  "h-12 w-full rounded-2xl border border-[#0e3a61]/15 bg-white px-4 text-[15px] text-[#0e3a61] placeholder:text-[#0e3a61]/35 outline-none transition focus:border-[#fb8c46] focus:ring-2 focus:ring-[#fb8c46]/25";
+const labelCls = "mb-2 block text-[15px] font-medium text-[#0e3a61]/85";
+
 function firstImageUrl(images?: string[]) {
   const arr = Array.isArray(images) ? images : [];
   return arr[0] ?? "";
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className={labelCls}>{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function Select({
+  value,
+  onChange,
+  children,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputCls} appearance-none pr-10`}
+      >
+        {children}
+      </select>
+      <RiArrowDownSLine
+        size={18}
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#0e3a61]/50"
+      />
+    </div>
+  );
 }
 
 export default function ProfileSettingsPage() {
@@ -37,18 +89,18 @@ export default function ProfileSettingsPage() {
   const [pol, setPol] = useState("");
   const [grad, setGrad] = useState("");
   const [interesovanja, setInteresovanja] = useState("");
-
-  // samo UI za sada (ne snima se dok ne napravimo backend rute za images)
   const [avatarUrl, setAvatarUrl] = useState("");
 
-  const avatarUrlFromPet = useMemo(() => firstImageUrl(pet?.images), [pet]);
+  // slika koja je trenutno na serveru (da znamo da li je promenjena)
+  const originalAvatar = useMemo(() => firstImageUrl(pet?.images), [pet]);
+
+  const today = new Date().toISOString().slice(0, 10);
 
   async function load() {
     setLoading(true);
     setErr("");
 
     try {
-      // ✅ koristi rutu koja TI REALNO RADI
       const res = await fetch("/api/pet", {
         credentials: "include",
         cache: "no-store",
@@ -65,7 +117,7 @@ export default function ProfileSettingsPage() {
       const p: PetDto | null = data?.pet ?? null;
 
       if (!p?.id) {
-        setErr("Ne vidim pet u odgovoru sa /api/pet.");
+        setErr("We couldn't find your pet's profile.");
         return;
       }
 
@@ -78,7 +130,6 @@ export default function ProfileSettingsPage() {
       setPol(p.pol ?? "");
       setGrad(p.grad ?? "");
       setInteresovanja(p.interesovanja ?? "");
-
       setAvatarUrl(firstImageUrl(p.images));
     } catch (e: any) {
       setErr(e?.message ?? "Fetch error");
@@ -95,8 +146,37 @@ export default function ProfileSettingsPage() {
     if (!pet) return false;
     if (!ime.trim()) return false;
     if (!opis.trim()) return false;
+    if (!avatarUrl) return false;
     return true;
-  }, [pet, ime, opis]);
+  }, [pet, ime, opis, avatarUrl]);
+
+  // nova slika postaje prva, stara prva se briše
+  async function replaceMainPhoto(petId: string, newUrl: string) {
+    const listRes = await fetch(`/api/admin/pet/${petId}/images`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    const listJson = await listRes.json().catch(() => ({}));
+    const imgs: ImageRow[] = Array.isArray(listJson?.images) ? listJson.images : [];
+
+    const minOrder = imgs.length ? Math.min(...imgs.map((i) => i.sortOrder)) : 0;
+
+    const addRes = await fetch(`/api/admin/pet/${petId}/images`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ url: newUrl, sortOrder: minOrder - 1 }),
+    });
+    if (!addRes.ok) throw new Error("Couldn't save the new photo.");
+
+    // obriši staru glavnu sliku (prva u listi sortirana po sortOrder)
+    if (imgs[0]) {
+      await fetch(`/api/admin/pet/${petId}/images/${imgs[0].id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -123,15 +203,17 @@ export default function ProfileSettingsPage() {
       });
 
       if (!res.ok) {
-        throw new Error("Neuspešno čuvanje");
+        throw new Error("Couldn't save your changes.");
       }
 
-      setOkMsg("Sačuvano ✅");
+      if (avatarUrl && avatarUrl !== originalAvatar) {
+        await replaceMainPhoto(pet.id, avatarUrl);
+      }
 
-      // opciono: ako želiš da se odmah vidi novo stanje sa servera
+      setOkMsg("Saved");
+
+      // učitaj novo stanje sa servera
       await load();
-
-      // ✅ ostaješ na istoj stranici, bez back/refresh
     } catch (e: any) {
       setErr(e.message);
     } finally {
@@ -139,148 +221,155 @@ export default function ProfileSettingsPage() {
     }
   }
 
+  const frame = `${figtree.className} px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[110px]`;
 
-  return (
-    <main className="mx-auto w-full max-w-[420px] px-5 pb-[220px] pt-6">
-      <div className="flex items-center gap-3 sticky top-0 z-50 bg-white pt-2 pb-3">
+  const Header = (
+    <>
+      <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => router.back()}
-          className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white"
+          aria-label="Back"
+          className="grid h-10 w-10 place-items-center rounded-full border border-[#0e3a61]/20 text-[#0e3a61] transition active:opacity-70"
         >
-          ←
+          <RiArrowLeftLine size={20} />
         </button>
-        <h1 className="text-lg font-semibold text-slate-900">Profile settings</h1>
+        <h1 className={`${fredoka.className} text-2xl font-semibold text-[#0e3a61]`}>
+          About my pet
+        </h1>
       </div>
-
-      {loading && <p className="mt-6 text-slate-500">Učitavam...</p>}
-
-      {!!err && (
-        <p className="mt-6 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 whitespace-pre-wrap">
-          {err}
-        </p>
-      )}
-
-      {!loading && !err && pet && (
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center gap-4">
-              <div className="h-20 w-20 overflow-hidden rounded-2xl bg-slate-100">
-                {(avatarUrl || avatarUrlFromPet) ? (
-                  <img
-                    src={avatarUrl || avatarUrlFromPet}
-                    alt="avatar"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="h-full w-full grid place-items-center text-2xl">🐾</div>
-                )}
-              </div>
-
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-slate-900">Avatar URL</p>
-                <input
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="/pets/rex_1.jpg"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-            <Field label="Pet’s name">
-              <input
-                value={ime}
-                onChange={(e) => setIme(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none"
-              />
-            </Field>
-
-            <Field label="Bio / Description">
-              <textarea
-                value={opis}
-                onChange={(e) => setOpis(e.target.value)}
-                className="min-h-[90px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
-              />
-            </Field>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Type">
-                <select
-                  value={vrsta}
-                  onChange={(e) => setVrsta(e.target.value as any)}
-                  className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none"
-                >
-                  <option value="dog">Dog</option>
-                  <option value="cat">Cat</option>
-                </select>
-              </Field>
-
-              <Field label="Gender">
-                <input
-                  value={pol}
-                  onChange={(e) => setPol(e.target.value)}
-                  placeholder="male / female"
-                  className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none"
-                />
-              </Field>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Birth date">
-                <input
-                  value={datumRodjenja}
-                  onChange={(e) => setDatumRodjenja(e.target.value)}
-                  placeholder="YYYY-MM-DD"
-                  className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none"
-                />
-              </Field>
-
-              <Field label="Location">
-                <input
-                  value={grad}
-                  onChange={(e) => setGrad(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none"
-                />
-              </Field>
-            </div>
-
-            <Field label="Interests (comma separated)">
-              <input
-                value={interesovanja}
-                onChange={(e) => setInteresovanja(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none"
-              />
-            </Field>
-          </div>
-
-          <button
-            type="submit"
-            disabled={!canSave || saving}
-            className="h-12 w-full rounded-full bg-slate-900 text-white font-semibold disabled:opacity-60"
-          >
-            {saving ? "Saving..." : "Save"}
-          </button>
-          {!!okMsg && (
-            <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-              {okMsg}
-            </p>
-          )}
-
-          <div className="h-[180px]" />
-        </form>
-      )}
-    </main>
+      <p className="mt-3 text-[14px] text-[#0e3a61]/60">
+        This is what other pawmates will see.
+      </p>
+    </>
   );
-}
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  if (loading && !pet) {
+    return (
+      <main className={frame}>
+        {Header}
+        <p className="mt-6 text-sm text-[#0e3a61]/60">Loading...</p>
+      </main>
+    );
+  }
+
+  if (!pet) {
+    return (
+      <main className={frame}>
+        {Header}
+        {!!err && (
+          <p className="mt-6 flex items-start gap-1.5 text-[13px] text-[#b8452f]">
+            <RiErrorWarningLine size={16} className="mt-0.5 shrink-0" />
+            {err}
+          </p>
+        )}
+      </main>
+    );
+  }
+
   return (
-    <div>
-      <p className="text-xs font-bold text-slate-700">{label}</p>
-      <div className="mt-2">{children}</div>
-    </div>
+    <main className={frame}>
+      {Header}
+
+      <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
+        <div className="mb-1 flex justify-center">
+          <PhotoPicker
+            value={avatarUrl}
+            onChange={(url) => {
+              setAvatarUrl(url);
+              setOkMsg("");
+            }}
+            onError={setErr}
+            capture="environment"
+            sizeClass="h-32 w-32"
+            alt={ime || "Pet"}
+          />
+        </div>
+
+        <Field label="Pet's name">
+          <input
+            value={ime}
+            onChange={(e) => setIme(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+
+        <Field label="About">
+          <textarea
+            value={opis}
+            onChange={(e) => setOpis(e.target.value)}
+            maxLength={300}
+            className="min-h-[100px] w-full rounded-2xl border border-[#0e3a61]/15 bg-white px-4 py-3 text-[15px] text-[#0e3a61] placeholder:text-[#0e3a61]/35 outline-none transition focus:border-[#fb8c46] focus:ring-2 focus:ring-[#fb8c46]/25"
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Species">
+            <Select value={vrsta} onChange={(v) => setVrsta(v as "dog" | "cat")}>
+              <option value="dog">Dog</option>
+              <option value="cat">Cat</option>
+            </Select>
+          </Field>
+
+          <Field label="Sex">
+            <Select value={pol} onChange={setPol}>
+              <option value="" disabled hidden>
+                Choose
+              </option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </Select>
+          </Field>
+        </div>
+
+        <Field label="Location">
+          <input
+            value={grad}
+            onChange={(e) => setGrad(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+
+        <Field label="Birth date">
+          <input
+            type="date"
+            max={today}
+            value={datumRodjenja}
+            onChange={(e) => setDatumRodjenja(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+
+        <Field label="Interests">
+          <input
+            value={interesovanja}
+            onChange={(e) => setInteresovanja(e.target.value)}
+            placeholder="e.g. Fetch, Long walks, Treats"
+            className={inputCls}
+          />
+        </Field>
+
+        {!!err && (
+          <p className="flex items-start gap-1.5 text-[13px] leading-snug text-[#b8452f]">
+            <RiErrorWarningLine size={15} className="mt-0.5 shrink-0" />
+            {err}
+          </p>
+        )}
+        {!!okMsg && (
+          <p className="flex items-center gap-1.5 text-[13px] text-[#2f7d4f]">
+            <RiCheckLine size={16} />
+            {okMsg}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={!canSave || saving}
+          className={`${fredoka.className} mt-2 flex h-14 w-full items-center justify-center rounded-full bg-[#f97d2b] text-[17px] font-semibold text-white transition active:opacity-90 disabled:cursor-not-allowed disabled:opacity-50`}
+        >
+          {saving ? "Saving..." : "Save"}
+        </button>
+      </form>
+    </main>
   );
 }

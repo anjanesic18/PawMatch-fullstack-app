@@ -26,7 +26,7 @@ export const user = pgTable("users", {
     uloga: varchar("uloga", { length: 20 }).notNull().default("korisnik"),
     ime: varchar("ime", { length: 100 }).notNull(),
     prezime: varchar("prezime", { length: 100 }).notNull(),
-    email: varchar("email", { length: 255 }).notNull().unique(),
+    email: varchar("email", { length: 255 }).notNull().unique(), // NE MOGU POSTOJATI 2 NALOGA SA ISTIM EMAILOM
     passHash: varchar("pass_hash", { length: 255 }).notNull(),
     brojTelefona: varchar("broj_telefona", { length: 30 }),
     createdAt: timestamp("created_at").defaultNow(),

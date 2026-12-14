@@ -2,21 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  RiCompass3Line,
+  RiCompass3Fill,
+  RiGroupLine,
+  RiGroupFill,
+  RiHome5Line,
+  RiHome5Fill,
+  RiChat3Line,
+  RiChat3Fill,
+  RiUserLine,
+  RiUserFill,
+} from "@remixicon/react";
 
 const links = [
-  { href: "/map", label: "discover", icon: "🧭" },
-  { href: "/matches", label: "friends", icon: "👥" },
-  { href: "/home", label: "home", icon: "🏠" },
-  { href: "/chat", label: "chat", icon: "💬" },
-  { href: "/settings", label: "profile", icon: "👤" },
+  { href: "/map", label: "discover", Icon: RiCompass3Line, IconActive: RiCompass3Fill },
+  { href: "/matches", label: "friends", Icon: RiGroupLine, IconActive: RiGroupFill },
+  { href: "/home", label: "home", Icon: RiHome5Line, IconActive: RiHome5Fill },
+  { href: "/chat", label: "chat", Icon: RiChat3Line, IconActive: RiChat3Fill },
+  { href: "/settings", label: "profile", Icon: RiUserLine, IconActive: RiUserFill },
 ];
 
-
 function isActive(pathname: string, href: string) {
-  if (href === "#") return false;
-  if (href === "/") return pathname === "/";
-  if (href === "/home") return pathname === "/home";
-
   return pathname === href || pathname.startsWith(href + "/");
 }
 
@@ -24,26 +31,23 @@ export default function Navbar() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 w-[min(420px,calc(100vw-32px))]">
-      <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-lg border border-white/40 px-5 py-2 flex items-center justify-between">
-        {links.map((link) => {
-          const active = isActive(pathname, link.href);
+        <nav className="absolute inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+24px)] z-50">
+      <div className="flex items-center justify-between rounded-2xl bg-white px-5 py-2 shadow-[0_4px_20px_rgba(14,58,97,0.10)]">
+        {links.map(({ href, label, Icon, IconActive }) => {
+          const active = isActive(pathname, href);
+          const I = active ? IconActive : Icon;
 
           return (
             <Link
-              key={link.label}
-              href={link.href}
-              aria-label={link.label}
+              key={label}
+              href={href}
+              aria-label={label}
               className={[
-                "h-10 w-10 flex items-center justify-center rounded-full transition",
-                "active:scale-95",
-                active
-                  ? "bg-orange-500 text-white shadow-md"
-                  : "text-blue-400 hover:bg-slate-100/70",
-                link.href === "#" ? "pointer-events-none opacity-60" : "",
+                "flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95",
+                active ? "bg-[#f97d2b] text-white" : "text-[#0e3a61]/55",
               ].join(" ")}
             >
-              <span className="text-xl leading-none">{link.icon}</span>
+              <I size={22} />
             </Link>
           );
         })}

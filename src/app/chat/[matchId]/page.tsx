@@ -2,6 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { Fredoka, Figtree } from "next/font/google";
+import { RiArrowLeftLine, RiSendPlane2Fill } from "@remixicon/react";
+
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"] });
+const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 type MessageDto = {
   id: string;
@@ -24,12 +29,10 @@ export default function ChatPage() {
   const [otherName, setOtherName] = useState<string>("Chat");
   const [otherAvatar, setOtherAvatar] = useState<string | null>(null);
 
-
   const sigRef = useRef<string>("");
-
   const bottomRef = useRef<HTMLDivElement | null>(null);
-
   const didInitialScrollRef = useRef(false);
+
   const apiUrl = useMemo(() => {
     if (!matchId) return "";
     return `/api/matches/${matchId}/message`;
@@ -48,7 +51,7 @@ export default function ChatPage() {
     try {
       const res = await fetch(apiUrl, {
         credentials: "include",
-        cache: "no-store", // ✅ NOVO
+        cache: "no-store",
       });
       const raw = await res.text();
 
@@ -59,22 +62,18 @@ export default function ChatPage() {
 
       const data = JSON.parse(raw);
 
-      // meta
       const nextOtherName = data?.otherPet?.ime ?? "Chat";
       const nextOtherAvatar = data?.otherPet?.avatar ?? null;
       const nextMyPetId = data?.myPetId ?? null;
 
-      // messages
       const nextMessages: MessageDto[] = Array.isArray(data.messages)
         ? data.messages
         : [];
 
-      // ✅ NOVO: signature (poslednja poruka je dovoljna)
+      // signature (poslednja poruka je dovoljna)
       const last = nextMessages[nextMessages.length - 1];
-      const nextSig = `${last?.id ?? ""}|${last?.createdAt ?? ""}|${last?.text ?? ""
-        }|${nextMessages.length}`;
+      const nextSig = `${last?.id ?? ""}|${last?.createdAt ?? ""}|${last?.text ?? ""}|${nextMessages.length}`;
 
-      // update meta (ovo može i bez sig-a)
       setOtherName(nextOtherName);
       setOtherAvatar(nextOtherAvatar);
       setMyPetId(nextMyPetId);
@@ -84,8 +83,7 @@ export default function ChatPage() {
         sigRef.current = nextSig;
         setMessages(nextMessages);
 
-        // ✅ NOVO: skroluj dole kad dođe novo
-        // (malo odloži da DOM stigne da se nacrta)
+        // skroluj dole kad dođe novo
         setTimeout(scrollToBottom, 0);
       }
     } catch (e: any) {
@@ -100,12 +98,13 @@ export default function ChatPage() {
 
     load(false);
 
-    //  NOVO: polling (pozadinski)
-    const t = setInterval(() => load(true), 900); // probaj 700-1000ms
+    // polling (pozadinski)
+    const t = setInterval(() => load(true), 900);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
-  // ✅ INITIAL SCROLL kad se prvi put ucitaju poruke
+
+  // INITIAL SCROLL kad se prvi put učitaju poruke
   useEffect(() => {
     if (loading) return;
     if (err) return;
@@ -114,12 +113,12 @@ export default function ChatPage() {
 
     didInitialScrollRef.current = true;
 
-    // bez animacije prvi put
     bottomRef.current?.scrollIntoView({
       behavior: "auto",
       block: "end",
     });
   }, [loading, err, messages.length]);
+
   async function send() {
     const t = text.trim();
     if (!t || !apiUrl || sending) return;
@@ -148,15 +147,13 @@ export default function ChatPage() {
 
       if (msg?.id) {
         setMessages((prev) => {
-          // ✅ spreči dupliranje ako polling u međuvremenu povuče isto
+          // spreči dupliranje ako polling u međuvremenu povuče isto
           if (prev.some((x) => x.id === msg.id)) return prev;
           const next = [...prev, msg];
-          // update sig odmah
           sigRef.current = `${msg.id}|${msg.createdAt}|${msg.text}|${next.length}`;
           return next;
         });
 
-        // ✅ skrol odmah
         setTimeout(scrollToBottom, 0);
       } else {
         await load(true);
@@ -169,52 +166,58 @@ export default function ChatPage() {
   }
 
   return (
-    <main className="mx-auto flex h-screen w-full max-w-[420px] flex-col px-5 pt-6">
-      <div className="flex items-center gap-3">
+    <main
+      className={`${figtree.className} flex h-full flex-col px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-5`}
+    >
+      {/* header */}
+      <div className="flex shrink-0 items-center gap-3">
         <button
           onClick={() => router.back()}
-          className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white"
+          className="grid h-10 w-10 place-items-center rounded-full border border-[#0e3a61]/20 text-[#0e3a61] transition active:opacity-70"
           type="button"
+          aria-label="Back"
         >
-          ←
+          <RiArrowLeftLine size={20} />
         </button>
 
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 overflow-hidden rounded-full bg-slate-100">
-            {otherAvatar ? (
-              <img
-                src={otherAvatar}
-                alt={otherName}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="h-full w-full grid place-items-center">🐾</div>
-            )}
-          </div>
-
-          <h1 className="text-lg font-semibold">{otherName}</h1>
+        <div className="h-10 w-10 overflow-hidden rounded-full bg-[#f97d2b]/15">
+          {otherAvatar ? (
+            <img
+              src={otherAvatar}
+              alt={otherName}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              className={`${fredoka.className} grid h-full w-full place-items-center text-lg font-semibold text-[#f97d2b]`}
+            >
+              {otherName.charAt(0).toUpperCase()}
+            </div>
+          )}
         </div>
+
+        <h1 className={`${fredoka.className} text-xl font-semibold text-[#0e3a61]`}>
+          {otherName}
+        </h1>
       </div>
 
-      {loading && <p className="mt-6 text-slate-500">Učitavam poruke...</p>}
-      {!!err && (
-        <p className="mt-6 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {err}
-        </p>
-      )}
+      {loading && <p className="mt-6 text-sm text-[#0e3a61]/60">Loading...</p>}
+      {!!err && <p className="mt-4 text-[13px] text-[#b8452f]">{err}</p>}
 
+      {/* poruke */}
       {!loading && !err && (
-        <div className="mt-6 flex-1 overflow-y-auto">
-          <div className="space-y-3">
+        <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
+          <div className="space-y-2">
             {messages.map((m) => {
               const mine = myPetId && m.senderPetId === myPetId;
               return (
                 <div
                   key={m.id}
-                  className={`max-w-[75%] rounded-2xl px-4 py-2 text-sm ${mine
-                    ? "ml-auto bg-orange-500 text-white"
-                    : "bg-slate-100 text-slate-800"
-                    }`}
+                  className={`max-w-[78%] px-4 py-2.5 text-[15px] leading-snug ${
+                    mine
+                      ? "ml-auto rounded-[20px] rounded-br-md bg-[#f97d2b] text-white"
+                      : "rounded-[20px] rounded-bl-md bg-white text-[#0e3a61]"
+                  }`}
                 >
                   {m.text}
                 </div>
@@ -225,28 +228,27 @@ export default function ChatPage() {
           </div>
         </div>
       )}
-      {/* composer */}
-      {/* composer */}
-      <div className="mt-4 pb-5">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Napiši poruku..."
-            className="h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") send();
-            }}
-          />
-          <button
-            type="button"
-            onClick={send}
-            disabled={sending || !text.trim()}
-            className="h-11 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            {sending ? "..." : "Send"}
-          </button>
-        </div>
+
+      {/* unos poruke */}
+      <div className="mt-3 flex shrink-0 items-center gap-2">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Type a message..."
+          className="h-12 flex-1 rounded-full border border-[#0e3a61]/15 bg-white px-5 text-[15px] text-[#0e3a61] outline-none transition placeholder:text-[#0e3a61]/35 focus:border-[#fb8c46] focus:ring-2 focus:ring-[#fb8c46]/25"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") send();
+          }}
+        />
+        <button
+          type="button"
+          onClick={send}
+          disabled={sending || !text.trim()}
+          aria-label="Send"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#f97d2b] text-white transition active:opacity-90 disabled:opacity-50"
+        >
+          <RiSendPlane2Fill size={20} />
+        </button>
       </div>
     </main>
   );

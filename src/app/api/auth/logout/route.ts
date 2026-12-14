@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
+import { AUTH_COOKIE, cookieOpts } from "@/lib/auth";
 
 export async function POST() {
   const res = NextResponse.json({ ok: true });
 
-  // ⚠️ PROMENI OVO IME ako ti se cookie u login ruti ne zove "token"
-  res.cookies.set("token", "", {
-    httpOnly: true,
-    path: "/",
-    maxAge: 0,
-  });
+  res.cookies.set(AUTH_COOKIE, "", { ...cookieOpts(), maxAge: 0 });
 
   return res;
 }

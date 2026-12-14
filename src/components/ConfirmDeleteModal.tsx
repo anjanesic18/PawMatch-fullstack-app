@@ -1,35 +1,45 @@
 "use client";
 
+import { Fredoka } from "next/font/google";
+
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"] });
+
 type Props = {
   open: boolean;
   title?: string;
   description?: string;
   onCancel: () => void;
-  onConfirm: () => void;
+    onConfirm: () => void;
   loading?: boolean;
+  confirmLabel?: string;
+  loadingLabel?: string;
 };
 
 export default function ConfirmDeleteModal({
   open,
-  title = "Obriši nalog",
-  description = "Da li si sigurna da želiš da obrišeš ovaj nalog? Ova akcija je nepovratna.",
+  title = "Delete account",
+  description = "Are you sure you want to delete this account? This can't be undone.",
   onCancel,
-  onConfirm,
+   onConfirm,
   loading,
+  confirmLabel = "Delete",
+  loadingLabel = "Deleting...",
 }: Props) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 px-4">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-        <p className="mt-2 text-sm text-slate-600">{description}</p>
+    <div className="absolute inset-0 z-[60] grid place-items-center bg-black/40 px-6">
+      <div className="w-full rounded-3xl bg-[#ebe9dd] p-6 shadow-xl">
+        <h2 className={`${fredoka.className} text-[20px] font-semibold text-[#0e3a61]`}>
+          {title}
+        </h2>
+        <p className="mt-2 text-[14px] leading-relaxed text-[#0e3a61]/70">{description}</p>
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex gap-3">
           <button
             onClick={onCancel}
-            className="rounded-full border px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
             disabled={loading}
+            className={`${fredoka.className} h-12 flex-1 rounded-full border border-[#0e3a61]/25 text-[16px] font-semibold text-[#0e3a61] transition active:opacity-70 disabled:opacity-50`}
           >
             Cancel
           </button>
@@ -37,9 +47,9 @@ export default function ConfirmDeleteModal({
           <button
             onClick={onConfirm}
             disabled={loading}
-            className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+            className={`${fredoka.className} h-12 flex-1 rounded-full bg-[#b8452f] text-[16px] font-semibold text-white transition active:opacity-90 disabled:opacity-50`}
           >
-            {loading ? "Deleting..." : "Delete"}
+                      {loading ? loadingLabel : confirmLabel}
           </button>
         </div>
       </div>

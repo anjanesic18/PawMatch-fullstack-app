@@ -2,6 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { Fredoka, Figtree } from "next/font/google";
+import {
+  RiArrowLeftLine,
+  RiChat3Line,
+  RiCloseLine,
+  RiHeart3Fill,
+  RiHeart3Line,
+  RiCheckLine,
+  RiErrorWarningLine,
+} from "@remixicon/react";
+
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"] });
+const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 type PetImage = {
   id: string;
@@ -22,6 +35,26 @@ type PetDetails = {
   vlasnikId?: string;
 };
 
+function ageText(d?: string | null) {
+  if (!d) return "";
+  const b = new Date(d);
+  if (isNaN(b.getTime())) return "";
+  const now = new Date();
+  let months =
+    (now.getFullYear() - b.getFullYear()) * 12 + now.getMonth() - b.getMonth();
+  if (now.getDate() < b.getDate()) months--;
+  if (months < 0) return "";
+  if (months < 12) return `${months} mo`;
+  const y = Math.floor(months / 12);
+  return `${y} ${y === 1 ? "year" : "years"}`;
+}
+
+function sexText(p?: string | null) {
+  if (p === "male") return "Male";
+  if (p === "female") return "Female";
+  return "";
+}
+
 export default function PetProfilePage() {
   const params = useParams();
   const router = useRouter();
@@ -32,9 +65,11 @@ export default function PetProfilePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [liking, setLiking] = useState(false);
+  const [liked, setLiked] = useState(false);
   const [likeMsg, setLikeMsg] = useState<string | null>(null);
+  const [likeErr, setLikeErr] = useState<string | null>(null);
 
-  //  match stanje (da dugme bude Chat umesto Like)
+  // match stanje (da dugme bude poruka umesto srca)
   const [isMatched, setIsMatched] = useState(false);
   const [matchId, setMatchId] = useState<string | null>(null);
 
@@ -51,14 +86,14 @@ export default function PetProfilePage() {
         const json = await res.json();
 
         if (!res.ok || !json.success) {
-          setError(json?.error ?? "Ne mogu da učitam ljubimca");
+          setError(json?.error ?? "Couldn't load this profile.");
           setPet(null);
           return;
         }
 
         setPet(json.pet);
 
-        // 2)  proveri match status DIREKTNO za ovog ljubimca
+        // 2) proveri match status za ovog ljubimca
         try {
           const msRes = await fetch(`/api/matches/status?petId=${id}`);
           const msJson = await msRes.json();
@@ -75,7 +110,7 @@ export default function PetProfilePage() {
           setMatchId(null);
         }
       } catch {
-        setError("Greška pri učitavanju");
+        setError("Something went wrong while loading.");
         setPet(null);
       } finally {
         setLoading(false);
@@ -90,6 +125,7 @@ export default function PetProfilePage() {
 
     setLiking(true);
     setLikeMsg(null);
+    setLikeErr(null);
 
     try {
       const res = await fetch("/api/swipes", {
@@ -101,154 +137,180 @@ export default function PetProfilePage() {
       const json = await res.json();
 
       if (!res.ok) {
-        setLikeMsg(json?.error ?? "Neuspešno lajkovanje");
+        setLikeErr(json?.error ?? "Couldn't send your like.");
         return;
       }
+
+      setLiked(true);
 
       if (json?.matched) {
         setIsMatched(true);
         setMatchId(json.matchId ?? null);
-        setLikeMsg("MATCH! 🎉");
+        setLikeMsg("It's a match!");
       } else {
-        setLikeMsg("Lajkovano ✅ Čekamo da uzvrati.");
+        setLikeMsg("Liked. Waiting for them to like you back.");
       }
     } catch {
-      setLikeMsg("Greška pri slanju like-a");
+      setLikeErr("Couldn't send your like.");
     } finally {
       setLiking(false);
     }
   }
 
-  if (!id) return <div style={{ padding: 20 }}>Nedostaje ID u URL-u.</div>;
-  if (loading) return <div style={{ padding: 20 }}>Učitavam profil...</div>;
+  const plain = `${figtree.className} flex min-h-full flex-col bg-[#ebe9dd]`;
 
-  if (error) {
+  if (!id) return <div className={`${plain} p-6 text-[#0e3a61]`}>Missing pet ID.</div>;
+
+  if (loading) {
     return (
-      <div style={{ padding: 20 }}>
-        <h1>Pet profil</h1>
-        <p>Greška: {error}</p>
+      <div className={`${plain} items-center justify-center text-[14px] text-[#0e3a61]/60`}>
+        Loading…
       </div>
     );
   }
 
-  if (!pet) {
+  if (error || !pet) {
     return (
-      <div style={{ padding: 20 }}>
-        <h1>Pet profil</h1>
-        <p>Nema podataka.</p>
+      <div className={`${plain} px-5 pt-[calc(env(safe-area-inset-top)+16px)]`}>
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Back"
+          className="grid h-10 w-10 place-items-center rounded-full border border-[#0e3a61]/25 text-[#0e3a61] transition active:bg-[#0e3a61]/10"
+        >
+          <RiArrowLeftLine size={20} />
+        </button>
+        <p className="mt-6 flex items-start gap-1.5 text-[14px] text-[#b8452f]">
+          <RiErrorWarningLine size={16} className="mt-0.5 shrink-0" />
+          {error ?? "No data."}
+        </p>
       </div>
     );
   }
+
+  const imgUrl = pet.images?.[0]?.url;
+  const interests = (pet.interesovanja ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const meta = [sexText(pet.pol), ageText(pet.datumRodjenja), pet.grad]
+    .filter(Boolean)
+    .join(" • ");
+
+  const speciesLabel = pet.vrsta === "cat" ? "Cat" : pet.vrsta === "dog" ? "Dog" : pet.vrsta;
 
   return (
-    <div
-      className="container animate-slideIn"
-      style={{
-        minHeight: "100vh",
-        overflowY: "auto",
-        paddingBottom: "140px",
-      }}
-    >
-      {/* HERO IMAGE */}
-      <div className="relative w-full h-[320px] rounded-3xl overflow-hidden mb-6">
-        <img
-          src={pet.images?.[0]?.url || "/placeholder.jpg"}
-          alt={pet.ime}
-          className="w-full h-full object-cover"
-        />
-
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-
-        <div className="absolute bottom-4 left-4 text-white">
-          <h1 className="text-3xl font-bold">{pet.ime}</h1>
-          {pet.grad && <p className="text-sm opacity-90">{pet.grad}</p>}
-        </div>
+    <div className={`${figtree.className} flex min-h-full flex-col`}>
+      {/*
+        FOTKA: pozicionirana u odnosu na okvir telefona (ne na skrol deo),
+        zato ide do samog vrha, iza statusne trake, i ostaje na mestu dok se ploca skroluje.
+      */}
+      <div className="absolute inset-x-0 top-0 z-0 h-[400px] bg-[#0e3a61]/10">
+        {imgUrl && (
+          <img src={imgUrl} alt={pet.ime} className="h-full w-full object-cover" />
+        )}
       </div>
 
-      {/* DETAILS CARD */}
-      <div className="card p-6 space-y-5">
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <p className="text-xs uppercase tracking-wider opacity-60">Vrsta</p>
-            <p className="font-semibold capitalize">{pet.vrsta}</p>
-          </div>
+      <button
+        type="button"
+        onClick={() => router.back()}
+        aria-label="Back"
+        className="absolute left-5 top-[calc(env(safe-area-inset-top)+12px)] z-30 grid h-10 w-10 place-items-center rounded-full bg-black/30 text-white backdrop-blur-sm transition active:scale-95 sm:top-[66px]"
+      >
+        <RiArrowLeftLine size={20} />
+      </button>
 
-          <div>
-            <p className="text-xs uppercase tracking-wider opacity-60">Pol</p>
-            <p className="font-semibold capitalize">{pet.pol ?? "-"}</p>
-          </div>
+      {/* prazan prostor u kome se vidi fotka (na desktopu je skrol deo 54px nize) */}
+      <div className="h-[372px] shrink-0 sm:h-[318px]" />
 
-          <div>
-            <p className="text-xs uppercase tracking-wider opacity-60">Rođen</p>
-            <p className="font-semibold">
-              {pet.datumRodjenja ? new Date(pet.datumRodjenja).toLocaleDateString() : "-"}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs uppercase tracking-wider opacity-60">Grad</p>
-            <p className="font-semibold">{pet.grad ?? "-"}</p>
-          </div>
-        </div>
-
-        {/* Opis */}
+      {/* PLOCA SA PODACIMA */}
+      <div className="relative z-10 flex flex-1 flex-col rounded-t-[28px] bg-[#ebe9dd] px-5 pt-6">
         <div>
-          <p className="text-xs uppercase tracking-wider opacity-60 mb-1">Opis</p>
-          <p className="text-sm leading-relaxed">{pet.opis}</p>
+          <span className="inline-block rounded-full bg-[#f97d2b] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+            {speciesLabel}
+          </span>
+
+          <h1 className={`${fredoka.className} mt-2 text-[28px] font-semibold leading-tight text-[#0e3a61]`}>
+            {pet.ime}
+          </h1>
+          {meta && <p className="mt-1 text-[14px] text-[#0e3a61]/70">{meta}</p>}
+
+          {pet.opis && (
+            <>
+              <h2 className={`${fredoka.className} mt-6 text-[17px] font-semibold text-[#0e3a61]`}>
+                About
+              </h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-[#0e3a61]">{pet.opis}</p>
+            </>
+          )}
+
+          {interests.length > 0 && (
+            <>
+              <h2 className={`${fredoka.className} mt-6 text-[17px] font-semibold text-[#0e3a61]`}>
+                Interests
+              </h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {interests.map((i) => (
+                  <span
+                    key={i}
+                    className="rounded-full border border-[#0e3a61]/15 bg-white px-4 py-2 text-[14px] font-medium text-[#0e3a61]"
+                  >
+                    {i}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+
+          {likeMsg && (
+            <p className="mt-5 flex items-center gap-1.5 text-[13px] text-[#2f7d4f]">
+              <RiCheckLine size={16} />
+              {likeMsg}
+            </p>
+          )}
+          {likeErr && (
+            <p className="mt-5 flex items-start gap-1.5 text-[13px] text-[#b8452f]">
+              <RiErrorWarningLine size={15} className="mt-0.5 shrink-0" />
+              {likeErr}
+            </p>
+          )}
         </div>
 
-        {/* Interesovanja */}
-        {pet.interesovanja && (
-          <div>
-            <p className="text-xs uppercase tracking-wider opacity-60 mb-2">
-              Interesovanja
-            </p>
+        {/* DUGMAD: ravna traka iznad navigacije */}
+             <div className="sticky bottom-0 z-10 mt-5 flex justify-center bg-[#ebe9dd] pb-[96px] pt-1">
+               <div className="flex items-center gap-3 rounded-full bg-[#ebe9dd] p-2 shadow-[0_4px_14px_rgba(14,58,97,0.12)]">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            aria-label="Close"
+            className="grid h-14 w-14 place-items-center rounded-full bg-[#0e3a61] text-white transition active:scale-95"
+          >
+            <RiCloseLine size={26} />
+          </button>
 
-            <div className="flex flex-wrap gap-2">
-              {pet.interesovanja.split(",").map((i, idx) => (
-                <span key={idx} className="badge">
-                  {i.trim()}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Buttons */}
-        <div className="flex gap-4 pt-4">
-          {isMatched ? (
+          {isMatched && matchId ? (
             <button
-              onClick={() => {
-                if (matchId) router.push(`/chat/${matchId}`);
-                else router.push("/matches");
-              }}
-              className="flex-1 fab-primary rounded-full py-3 font-semibold"
+              type="button"
+              onClick={() => router.push(`/chat/${matchId}`)}
+              aria-label="Message"
+              className="grid h-14 w-14 place-items-center rounded-full bg-[#0e3a61] text-white transition active:scale-95"
             >
-              💬 Chat
+              <RiChat3Line size={24} />
             </button>
           ) : (
             <button
+              type="button"
               onClick={handleLike}
-              disabled={liking}
-              className="flex-1 fab-primary rounded-full py-3 font-semibold"
+              disabled={liking || liked}
+              aria-label="Like"
+              className="grid h-14 w-14 place-items-center rounded-full bg-[#f97d2b] text-white transition active:scale-95 disabled:opacity-70"
             >
-              {liking ? "Lajkujem..." : "🐾 Like"}
+                           {liked ? <RiHeart3Fill size={24} /> : <RiHeart3Line size={24} />}
             </button>
           )}
-
-          <button
-            onClick={() => router.back()}
-            className="flex-1 rounded-full border border-border py-3 font-semibold"
-          >
-            Nazad
-          </button>
+          </div>
         </div>
-
-        {likeMsg && (
-          <p className="text-sm mt-3">
-            <b>Status:</b> {likeMsg}
-          </p>
-        )}
       </div>
     </div>
   );

@@ -1,8 +1,19 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Fredoka, Figtree } from "next/font/google";
+import PhotoPicker from "@/components/PhotoPicker";
+import {
+  RiArrowLeftLine,
+  RiEyeLine,
+  RiEyeOffLine,
+  RiErrorWarningLine,
+  RiCheckLine,
+} from "@remixicon/react";
+
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"] });
+const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 type MeResponse = {
   user: {
@@ -14,6 +25,13 @@ type MeResponse = {
   };
 };
 
+const inputCls =
+  "h-12 w-full rounded-2xl border border-[#0e3a61]/15 bg-white px-4 text-[15px] text-[#0e3a61] placeholder:text-[#0e3a61]/35 outline-none transition focus:border-[#fb8c46] focus:ring-2 focus:ring-[#fb8c46]/25";
+const labelCls = "mb-2 block text-[15px] font-medium text-[#0e3a61]/85";
+
+// uklanja razmake i crtice iz telefona
+const cleanPhone = (s: string) => s.replace(/[\s-]/g, "");
+
 export default function AccountSettingsForm() {
   const router = useRouter();
 
@@ -23,18 +41,17 @@ export default function AccountSettingsForm() {
   const [prezime, setPrezime] = useState("");
   const [email, setEmail] = useState("");
   const [brojTelefona, setBrojTelefona] = useState("");
-  //const [currentPassword, setCurrentPassword] = useState("");
+    const [slika, setSlika] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newPassword2, setNewPassword2] = useState("");
   const [showNewPwd, setShowNewPwd] = useState(false);
   const [showNewPwd2, setShowNewPwd2] = useState(false);
 
-
   const [err, setErr] = useState("");
   const [okMsg, setOkMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ====== PREFILL from /api/auth/me + (optional) user details ======
+  // ====== PREFILL from /api/auth/me + user details ======
   useEffect(() => {
     async function load() {
       setLoadingMe(true);
@@ -48,7 +65,7 @@ export default function AccountSettingsForm() {
       }
       const me: MeResponse = await res.json();
 
-      // 2) uzmi detalje user-a (da dobiješ brojTelefona)
+      // 2) detalji user-a (da dobijemo brojTelefona)
       const details = await fetch(`/api/admin/user/${me.user.id}`, {
         credentials: "include",
       }).then((r) => r.json());
@@ -57,6 +74,7 @@ export default function AccountSettingsForm() {
       setPrezime(details?.user?.prezime ?? me.user.prezime ?? "");
       setEmail(details?.user?.email ?? me.user.email ?? "");
       setBrojTelefona(details?.user?.brojTelefona ?? "");
+            setSlika(details?.user?.slika ?? "");
 
       setLoadingMe(false);
     }
@@ -68,9 +86,7 @@ export default function AccountSettingsForm() {
     if (!ime.trim() || !prezime.trim()) return false;
     if (!email.trim()) return false;
     if (!brojTelefona.trim()) return false;
-    if (!/^\+?\d{6,15}$/.test(brojTelefona.trim())) return false;
-
-
+    if (!/^\+?\d{6,15}$/.test(cleanPhone(brojTelefona.trim()))) return false;
     return true;
   }, [ime, prezime, email, brojTelefona]);
 
@@ -89,18 +105,18 @@ export default function AccountSettingsForm() {
       }
       const me: MeResponse = await meRes.json();
 
-      // ✅ payload MORA biti van fetch-a
       const payload: any = {
         ime: ime.trim(),
         prezime: prezime.trim(),
         email: email.trim(),
-        brojTelefona: brojTelefona.trim(),
+              brojTelefona: cleanPhone(brojTelefona.trim()),
+        slika,
       };
 
-      // ✅ lozinku šaljemo samo ako je korisnik uneo nešto
+      // lozinku šaljemo samo ako je korisnik uneo nešto
       if (newPassword.trim() || newPassword2.trim()) {
         if (newPassword !== newPassword2) {
-          setErr("Nove lozinke se ne poklapaju.");
+          setErr("The new passwords don't match.");
           setLoading(false);
           return;
         }
@@ -108,7 +124,6 @@ export default function AccountSettingsForm() {
         payload.newPassword2 = newPassword2;
       }
 
-      // ✅ fetch samo prima body
       const res = await fetch(`/api/admin/user/${me.user.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -118,11 +133,11 @@ export default function AccountSettingsForm() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        setErr(data?.error ?? "Neuspešno ažuriranje profila.");
+        setErr(data?.error ?? "Couldn't update your details.");
         return;
       }
 
-      setOkMsg("Sačuvano ✅");
+      setOkMsg("Saved");
       setNewPassword("");
       setNewPassword2("");
       router.refresh();
@@ -131,272 +146,164 @@ export default function AccountSettingsForm() {
     }
   }
 
+  const frame = `${figtree.className} px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[110px]`;
 
-  // ----- styles (kopirano iz tvog AuthForm) -----
-  /*const page: React.CSSProperties = {
-    minHeight: "100vh",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#ffffff",
-    padding: "16px 16px 120px 16px",
-  };*/
-  const page: React.CSSProperties = {
-    minHeight: "100vh",
-    backgroundColor: "#ffffff",
-  };
-
-
-  const card: React.CSSProperties = {
-    width: "100%",
-    maxWidth: 380,
-  };
-
-  const label: React.CSSProperties = {
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#111827",
-    marginBottom: 6,
-  };
-
-  const inputBase: React.CSSProperties = {
-    height: 44,
-    borderRadius: 10,
-    border: "1px solid #e5e7eb",
-    padding: "0 12px",
-    fontSize: 14,
-    outline: "none",
-    width: "100%",
-  };
-
-  const field: React.CSSProperties = {
-    display: "flex",
-    flexDirection: "column",
-    gap: 6,
-  };
-
-  const twoCols: React.CSSProperties = {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: 12,
-  };
-
-  const btn: React.CSSProperties = {
-    height: 48,
-    borderRadius: 24,
-    border: "none",
-    cursor: loading || !canSubmit ? "not-allowed" : "pointer",
-    fontSize: 16,
-    fontWeight: 800,
-    color: "white",
-    backgroundColor: "#0B4DBA", // plavo kao na figmi (možeš promeniti)
-    opacity: loading || !canSubmit ? 0.65 : 1,
-    marginTop: 6,
-  };
-
-  const errorBox: React.CSSProperties = {
-    background: "#FEF2F2",
-    border: "1px solid #FCA5A5",
-    color: "#991B1B",
-    padding: "10px 12px",
-    borderRadius: 10,
-    fontSize: 13,
-  };
-
-  const okBox: React.CSSProperties = {
-    background: "#ECFDF5",
-    border: "1px solid #A7F3D0",
-    color: "#065F46",
-    padding: "10px 12px",
-    borderRadius: 10,
-    fontSize: 13,
-  };
+  const Header = (
+    <>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Back"
+          className="grid h-10 w-10 place-items-center rounded-full border border-[#0e3a61]/20 text-[#0e3a61] transition active:opacity-70"
+        >
+          <RiArrowLeftLine size={20} />
+        </button>
+        <h1 className={`${fredoka.className} text-2xl font-semibold text-[#0e3a61]`}>
+          About me
+        </h1>
+      </div>
+      <p className="mt-3 text-[14px] text-[#0e3a61]/60">
+        Your personal info. You can edit it anytime.
+      </p>
+    </>
+  );
 
   if (loadingMe) {
     return (
-      <main style={page}>
-        <div style={card}>
-          <div style={{ textAlign: "center", color: "#6b7280" }}>Loading...</div>
-        </div>
+      <main className={frame}>
+        {Header}
+        <p className="mt-6 text-sm text-[#0e3a61]/60">Loading...</p>
       </main>
     );
   }
 
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        backgroundColor: "#ffffff",
-        padding: "16px 16px 180px 16px", // bottom zbog navbar-a
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "flex-start", // bitno: da ne centrira vertikalno
-      }}
-    >
-      <div style={{ width: "100%", maxWidth: 380 }}>
-        {/* STICKY HEADER (na vrhu stranice) */}
-        <div
-          style={{
-            position: "sticky",
-            top: 0,
-            zIndex: 50,
-            background: "#fff",
-            paddingTop: 6,
-            paddingBottom: 10,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
-            <button
-              type="button"
-              onClick={() => router.back()}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 999,
-                border: "1px solid #e5e7eb",
-                background: "#fff",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+    <main className={frame}>
+      {Header}
 
-                cursor: "pointer",
-                color: "#111827",
-                flex: "0 0 auto",
-              }}
-              aria-label="Back"
-            >
-              ←
-            </button>
-
-            <div style={{ fontSize: 20, fontWeight: 900, color: "#111827", lineHeight: 1.1 }}>
-              Account Settings
-            </div>
-          </div>
-
-          <div style={{ fontSize: 22, fontWeight: 900, color: "#111827", marginBottom: 6 }}>
-            Enter Your General Info
-          </div>
-          <div style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.35 }}>
-            You can edit your profile info anytime.
-          </div>
-
-          <div style={{ height: 1, background: "#e5e7eb", marginTop: 12 }} />
+           <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+        <div className="mb-1 flex justify-center">
+          <PhotoPicker
+            value={slika}
+            onChange={(url) => {
+              setSlika(url);
+              setOkMsg("");
+            }}
+            onError={setErr}
+            capture="user"
+            sizeClass="h-28 w-28"
+            alt="You"
+            hint="Add a photo of yourself. It helps keep our community safe."
+          />
         </div>
 
-        {/* PAGE CONTENT (bez overflowY, znači browser scroll) */}
-        <form
-          onSubmit={handleSubmit}
-          style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 14 }}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className={labelCls}>First name</label>
+            <input
+              value={ime}
+              onChange={(e) => setIme(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Last name</label>
+            <input
+              value={prezime}
+              onChange={(e) => setPrezime(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className={labelCls}>E-mail address</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label className={labelCls}>Phone number</label>
+          <input
+            type="tel"
+            value={brojTelefona}
+            onChange={(e) => setBrojTelefona(e.target.value)}
+            placeholder="+381 60 123 4567"
+            className={inputCls}
+          />
+        </div>
+
+        <div className="mt-2">
+          <label className={labelCls}>New password</label>
+          <div className="relative">
+            <input
+              type={showNewPwd ? "text" : "password"}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="New password"
+              className={`${inputCls} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPwd((s) => !s)}
+              aria-label="Toggle password visibility"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0e3a61]/50"
+            >
+              {showNewPwd ? <RiEyeOffLine size={20} /> : <RiEyeLine size={20} />}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label className={labelCls}>Re-enter new password</label>
+          <div className="relative">
+            <input
+              type={showNewPwd2 ? "text" : "password"}
+              value={newPassword2}
+              onChange={(e) => setNewPassword2(e.target.value)}
+              placeholder="Re-enter new password"
+              className={`${inputCls} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPwd2((s) => !s)}
+              aria-label="Toggle password visibility"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0e3a61]/50"
+            >
+              {showNewPwd2 ? <RiEyeOffLine size={20} /> : <RiEyeLine size={20} />}
+            </button>
+          </div>
+          <p className="mt-2 text-[12px] text-[#0e3a61]/50">
+            Leave both empty to keep your current password.
+          </p>
+        </div>
+
+        {err && (
+          <p className="flex items-center gap-1.5 text-[13px] text-[#b8452f]">
+            <RiErrorWarningLine size={16} />
+            {err}
+          </p>
+        )}
+        {okMsg && (
+          <p className="flex items-center gap-1.5 text-[13px] text-[#2f7d4f]">
+            <RiCheckLine size={16} />
+            {okMsg}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading || !canSubmit}
+          className={`${fredoka.className} mt-2 flex h-14 w-full items-center justify-center rounded-full bg-[#f97d2b] text-[17px] font-semibold text-white transition active:opacity-90 disabled:cursor-not-allowed disabled:opacity-50`}
         >
-          <div style={twoCols}>
-            <div style={field}>
-              <div style={label}>First name</div>
-              <input value={ime} onChange={(e) => setIme(e.target.value)} style={inputBase} />
-            </div>
-
-            <div style={field}>
-              <div style={label}>Last name</div>
-              <input value={prezime} onChange={(e) => setPrezime(e.target.value)} style={inputBase} />
-            </div>
-          </div>
-
-          <div style={field}>
-            <div style={label}>E-mail address</div>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={inputBase}
-            />
-          </div>
-
-          <div style={field}>
-            <div style={label}>Phone number</div>
-            <input
-              value={brojTelefona}
-              onChange={(e) => setBrojTelefona(e.target.value)}
-              placeholder="60 123 44 56"
-              style={inputBase}
-            />
-          </div>
-
-          <div style={field}>
-            <div style={label}>New password</div>
-            <div style={{ position: "relative" }}>
-              <input
-                type={showNewPwd ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="New password"
-                style={{ ...inputBase, paddingRight: 44 }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPwd((s) => !s)}
-                style={{
-                  position: "absolute",
-                  right: 8,
-                  top: 0,
-                  height: 44,
-                  width: 38,
-                  border: "none",
-                  background: "transparent",
-                  cursor: "pointer",
-                  color: "#6b7280",
-                  fontSize: 14,
-                }}
-                aria-label="Toggle password visibility"
-              >
-                👁
-              </button>
-            </div>
-          </div>
-
-          <div style={field}>
-            <div style={label}>Re-enter new password</div>
-            <div style={{ position: "relative" }}>
-              <input
-                type={showNewPwd2 ? "text" : "password"}
-                value={newPassword2}
-                onChange={(e) => setNewPassword2(e.target.value)}
-                placeholder="Re-enter new password"
-                style={{ ...inputBase, paddingRight: 44 }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPwd2((s) => !s)}
-                style={{
-                  position: "absolute",
-                  right: 8,
-                  top: 0,
-                  height: 44,
-                  width: 38,
-                  border: "none",
-                  background: "transparent",
-                  cursor: "pointer",
-                  color: "#6b7280",
-                  fontSize: 14,
-                }}
-                aria-label="Toggle password visibility"
-              >
-                👁
-              </button>
-            </div>
-          </div>
-
-          {err && <div style={errorBox}>{err}</div>}
-          {okMsg && <div style={okBox}>{okMsg}</div>}
-
-          <button type="submit" disabled={loading || !canSubmit} style={btn}>
-            {loading ? "Saving..." : "Save"}
-          </button>
-
-          <div style={{ height: 120 }} />
-        </form>
-      </div>
+          {loading ? "Saving..." : "Save"}
+        </button>
+      </form>
     </main>
   );
-
-
-
 }

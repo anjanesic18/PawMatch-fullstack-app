@@ -1,58 +1,61 @@
+import { Fredoka, Figtree } from "next/font/google";
 import type { PetProfile } from "@/lib/types";
 
-export default function PetCard({ pet }: { pet: PetProfile }) {
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"] });
+const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600"] });
+
+type CardPet = PetProfile & {
+  distanceKm?: number | null;
+  opstina?: string | null;
+};
+
+export default function PetCard({ pet }: { pet: CardPet }) {
   const firstImage =
     typeof pet.images?.[0] === "string"
       ? (pet.images?.[0] as string)
       : (pet.images?.[0] as any)?.url;
-  async function swipe(type: "like" | "pass") {
-    await fetch("/api/swipes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ toPetId: pet.id, type }),
-    });
-  }
+
+  // "3.1km • Palilula, Belgrade" – prikazuje samo ono što postoji
+  const place = [pet.opstina, pet.grad].filter(Boolean).join(", ");
+  const distance =
+    typeof pet.distanceKm === "number" ? `${pet.distanceKm.toFixed(1)}km` : "";
+  const meta = [distance, place].filter(Boolean).join(" • ");
+
   return (
-    <div className="card card-hover">
-      <div className="relative h-[520px] w-full bg-slate-50 overflow-hidden rounded-[inherit]">
+    <div
+      className={`${figtree.className} h-full w-full overflow-hidden rounded-[30px] bg-[#0e3a61]/10 shadow-[0_10px_30px_rgba(14,58,97,0.18)]`}
+    >
+      <div className="relative h-full w-full">
         {firstImage ? (
-          <img
-            src={firstImage}
-            alt={pet.ime}
-            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-          />
+          <img src={firstImage} alt={pet.ime} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-slate-400">
+          <div className="flex h-full items-center justify-center text-sm text-[#0e3a61]/40">
             No image
           </div>
         )}
 
-        {/* jači gradient dole da tekst bude čitljiv */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+        {/* lagan gradient samo u donjem delu */}
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.7)_0%,rgba(0,0,0,0)_48%)]" />
 
-        {/* Podaci NA SLICI */}
-        <div className="absolute bottom-20 left-0 right-0 p-5 text-white">
-          {/* vrsta (badge) */}
-          <div className="mb-2 inline-flex rounded-full bg-orange-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wider">
-            {pet.vrsta === "dog" ? "PAS" : "MAČKA"}
+        <div className="absolute inset-x-0 bottom-12 px-5 text-white">
+          <div className="mb-2 inline-flex rounded-full bg-[#f97d2b] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+            {pet.vrsta === "dog" ? "Dog" : "Cat"}
           </div>
 
-          {/* ime */}
-          <p className="text-3xl font-semibold leading-none">{pet.ime}</p>
-
-          {/* lokacija */}
-          <p className="mt-2 text-sm text-white/85">
-            {pet.grad ?? "Nepoznata lokacija"}
+          <p className={`${fredoka.className} text-[28px] font-semibold leading-none`}>
+            {pet.ime}
           </p>
 
-          {/* interesovanja (chips) */}
+          {meta && (
+            <p className="mt-1.5 text-[15px] font-medium text-white/90">{meta}</p>
+          )}
+
           {!!pet.interesovanja?.length && (
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               {pet.interesovanja.slice(0, 4).map((t) => (
                 <span
                   key={t}
-                  className="rounded-full bg-white/15 px-3 py-1 text-[12px] text-white/95 backdrop-blur border border-white/20"
+                  className="rounded-full bg-white/20 px-3 py-1 text-[13px] font-medium text-white"
                 >
                   {t}
                 </span>
@@ -60,10 +63,7 @@ export default function PetCard({ pet }: { pet: PetProfile }) {
             </div>
           )}
         </div>
-
-
       </div>
     </div>
   );
 }
-
