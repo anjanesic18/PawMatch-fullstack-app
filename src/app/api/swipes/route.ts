@@ -1,13 +1,14 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+
 import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { pet, swipes, matches } from "@/db/schema";
-import { AUTH_COOKIE, verifyAuthToken } from "@/lib/auth";
+
 import { requireAuth } from "@/lib/auth-server";
+import { isUuid } from "@/lib/validation";
 
 function cleanString(x: unknown) {
   return typeof x === "string" ? x.trim() : "";
@@ -17,15 +18,7 @@ function sortPair(a: string, b: string) {
   return a < b ? ([a, b] as const) : ([b, a] as const);
 }
 
-async function requireUserId() {
-  const token = (await cookies()).get(AUTH_COOKIE)?.value;
-  if (!token) return null;
-  try {
-    return verifyAuthToken(token).id as string;
-  } catch {
-    return null;
-  }
-}
+
 
 async function getMyPetId(userId: string) {
   const [myPet] = await db
@@ -120,7 +113,7 @@ export async function POST(req: Request) {
   const toPetId = cleanString(body?.toPetId);
   const type = body?.type;
 
-  if (!toPetId || (type !== "like" && type !== "pass")) {
+   if (!isUuid(toPetId) || (type !== "like" && type !== "pass")) {
     return NextResponse.json({ error: "Neispravan zahtev" }, { status: 400 });
   }
 

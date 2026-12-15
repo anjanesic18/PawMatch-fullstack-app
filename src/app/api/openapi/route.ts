@@ -10,6 +10,10 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   /**
    * OpenAPI spec (OAS 3.0).
    * - info: osnovne informacije o API-ju
@@ -171,6 +175,8 @@ export async function GET() {
       },
     },
   };
+
+    
 
   // Vraćamo spec kao JSON
   return NextResponse.json(spec);

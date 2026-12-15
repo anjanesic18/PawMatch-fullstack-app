@@ -165,7 +165,7 @@ export default function MapClient() {
         setCenter([coords.lat, coords.lon]);
 
         // 4) Near pets
-        const nearRes = await fetch("/api/pet/near?radiusKm=500");
+        const nearRes = await fetch("/api/pet/near?radiusKm=100");
         const nearJson = await nearRes.json();
 
         if (nearJson?.success && Array.isArray(nearJson.pets)) {

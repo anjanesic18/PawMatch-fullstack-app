@@ -26,7 +26,7 @@ type PetDto = {
   images?: string[]; // kod tebe su stringovi
 };
 
-type ImageRow = { id: string; url: string; sortOrder: number };
+
 
 const inputCls =
   "h-12 w-full rounded-2xl border border-[#0e3a61]/15 bg-white px-4 text-[15px] text-[#0e3a61] placeholder:text-[#0e3a61]/35 outline-none transition focus:border-[#fb8c46] focus:ring-2 focus:ring-[#fb8c46]/25";
@@ -150,33 +150,7 @@ export default function ProfileSettingsPage() {
     return true;
   }, [pet, ime, opis, avatarUrl]);
 
-  // nova slika postaje prva, stara prva se briše
-  async function replaceMainPhoto(petId: string, newUrl: string) {
-    const listRes = await fetch(`/api/admin/pet/${petId}/images`, {
-      credentials: "include",
-      cache: "no-store",
-    });
-    const listJson = await listRes.json().catch(() => ({}));
-    const imgs: ImageRow[] = Array.isArray(listJson?.images) ? listJson.images : [];
 
-    const minOrder = imgs.length ? Math.min(...imgs.map((i) => i.sortOrder)) : 0;
-
-    const addRes = await fetch(`/api/admin/pet/${petId}/images`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ url: newUrl, sortOrder: minOrder - 1 }),
-    });
-    if (!addRes.ok) throw new Error("Couldn't save the new photo.");
-
-    // obriši staru glavnu sliku (prva u listi sortirana po sortOrder)
-    if (imgs[0]) {
-      await fetch(`/api/admin/pet/${petId}/images/${imgs[0].id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-    }
-  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -186,28 +160,30 @@ export default function ProfileSettingsPage() {
     setErr("");
     setOkMsg("");
 
-    try {
-      const res = await fetch(`/api/admin/pet/${pet.id}`, {
+        try {
+      const payload: any = {
+        ime,
+        opis,
+        vrsta,
+        datumRodjenja,
+        pol,
+        grad,
+        interesovanja,
+      };
+
+      // fotku saljemo samo ako je promenjena
+      if (avatarUrl && avatarUrl !== originalAvatar) payload.slika = avatarUrl;
+
+      const res = await fetch("/api/pet", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          ime,
-          opis,
-          vrsta,
-          datumRodjenja,
-          pol,
-          grad,
-          interesovanja,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        throw new Error("Couldn't save your changes.");
-      }
-
-      if (avatarUrl && avatarUrl !== originalAvatar) {
-        await replaceMainPhoto(pet.id, avatarUrl);
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "Couldn't save your changes.");
       }
 
       setOkMsg("Saved");

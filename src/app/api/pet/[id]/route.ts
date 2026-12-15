@@ -4,34 +4,36 @@ import { NextResponse } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { pet, petImages } from "@/db/schema";
+import { requireAuth } from "@/lib/auth-server";
 
-function cleanString(x: unknown) {
-  return typeof x === "string" ? x.trim() : "";
-}
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * GET /api/pet/:id
- * Vraća 1 pet + slike
+ * Vraca 1 ljubimca + slike (samo za ulogovane)
  */
 export async function GET(
   _: Request,
   ctx: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await ctx.params;
-  const petId = cleanString(id);
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.res;
 
-  if (!petId) {
+  const { id } = await ctx.params;
+  const petId = typeof id === "string" ? id.trim() : "";
+
+  // los ID ne sme da stigne do baze (to bi bila greska 500)
+  if (!UUID_RE.test(petId)) {
     return NextResponse.json(
-      { success: false, error: "MISSING_ID" },
-      { status: 400 }
+      { success: false, error: "NOT_FOUND" },
+      { status: 404 }
     );
   }
 
-  // 1) Pet
   const [p] = await db
     .select({
       id: pet.id,
-      vlasnikId: pet.vlasnikId,
       ime: pet.ime,
       opis: pet.opis,
       vrsta: pet.vrsta,
@@ -50,7 +52,6 @@ export async function GET(
     );
   }
 
-  // 2) Slike
   const images = await db
     .select({
       id: petImages.id,

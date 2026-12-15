@@ -1,29 +1,19 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { and, eq, ne, inArray, notInArray, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import { pet, petImages, swipes, matches } from "@/db/schema";
-import { AUTH_COOKIE, verifyAuthToken } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth-server";
 
 export async function GET() {
-  // 1) auth (isto kao kod tebe)
-  const token = (await cookies()).get(AUTH_COOKIE)?.value;
-  console.log("DISCOVER token exists:", Boolean(token));
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.res;
 
-  if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = auth.user.id;
 
-  const claims = verifyAuthToken(token) as any;
-  const userId: string | undefined = claims.id ?? claims.sub;
-console.log("DISCOVER claims:", claims);
-console.log("DISCOVER userId:", userId);
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // 2) 1 user = 1 pet (uzmi mog)
+  // 1 korisnik = 1 ljubimac (uzmi mog)
   const [myPet] = await db
     .select({ id: pet.id })
     .from(pet)
@@ -32,11 +22,10 @@ console.log("DISCOVER userId:", userId);
   if (!myPet) {
     return NextResponse.json({ pets: [] }, { status: 200 });
   }
-console.log("DISCOVER myPet:", myPet);
 
   const myPetId = myPet.id;
 
-  // 3) A) petovi koje sam već swipe-ovala (like/pass)
+  // A) ljubimci koje sam vec lajkovala
   const swipedRows = await db
     .select({ toPetId: swipes.toPetId })
     .from(swipes)
@@ -44,7 +33,7 @@ console.log("DISCOVER myPet:", myPet);
 
   const swipedToIds = Array.from(new Set(swipedRows.map((s) => s.toPetId)));
 
-  // 4) B) petovi sa kojima već imam match (druga strana)
+  // B) ljubimci sa kojima vec imam match
   const myMatches = await db
     .select({ pet1Id: matches.pet1Id, pet2Id: matches.pet2Id })
     .from(matches)
@@ -54,11 +43,12 @@ console.log("DISCOVER myPet:", myPet);
     new Set(myMatches.map((m) => (m.pet1Id === myPetId ? m.pet2Id : m.pet1Id)))
   );
 
-  // 5) exclude lista: moj pet + swipeovani + matchovani
-  const excluded = Array.from(new Set([myPetId, ...swipedToIds, ...matchedOtherIds]));
-console.log("DISCOVER excluded:", excluded);
+  // isključeni: moj ljubimac + lajkovani + matchovani
+  const excluded = Array.from(
+    new Set([myPetId, ...swipedToIds, ...matchedOtherIds])
+  );
 
-  // 6) kandidati = svi ostali pets, minus excluded
+  // kandidati = svi ostali minus isključeni
   const others = await db
     .select({
       id: pet.id,
@@ -77,9 +67,11 @@ console.log("DISCOVER excluded:", excluded);
         excluded.length ? notInArray(pet.id, excluded) : undefined
       )
     );
-    console.log("DISCOVER others count:", others.length);
 
-  return NextResponse.json({ pets: await buildPetsWithImages(others) }, { status: 200 });
+  return NextResponse.json(
+    { pets: await buildPetsWithImages(others) },
+    { status: 200 }
+  );
 }
 
 // helper
@@ -88,7 +80,11 @@ async function buildPetsWithImages(others: any[]) {
   if (!ids.length) return [];
 
   const imgs = await db
-    .select({ petId: petImages.petId, url: petImages.url, sortOrder: petImages.sortOrder })
+    .select({
+      petId: petImages.petId,
+      url: petImages.url,
+      sortOrder: petImages.sortOrder,
+    })
     .from(petImages)
     .where(inArray(petImages.petId, ids))
     .orderBy(petImages.petId, petImages.sortOrder);
@@ -105,9 +101,9 @@ async function buildPetsWithImages(others: any[]) {
     images: map.get(p.id) ?? [],
     interesovanja: p.interesovanja
       ? String(p.interesovanja)
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [],
   }));
 }

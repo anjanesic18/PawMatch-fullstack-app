@@ -6,9 +6,13 @@ import { and, asc, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { matches, messages, pet, petImages } from "@/db/schema";
 import { requireAuth } from "@/lib/auth-server";
+import { isUuid, str } from "@/lib/validation";
+import { rateLimit } from "@/lib/rate-limit";
 
-function cleanString(x: unknown) {
-  return typeof x === "string" ? x.trim() : "";
+const MAX_MESSAGE_LENGTH = 1000;
+
+function bad(error: string, status = 400) {
+  return NextResponse.json({ error }, { status });
 }
 
 async function getMyPetId(userId: string) {
@@ -20,7 +24,7 @@ async function getMyPetId(userId: string) {
 }
 
 // =====================
-// GET /api/matches/:id/message  -> list messages
+// GET /api/matches/:id/message  -> lista poruka
 // =====================
 export async function GET(
   _: Request,
@@ -30,30 +34,13 @@ export async function GET(
   if (!auth.ok) return auth.res;
 
   const { id } = await ctx.params;
-  const matchId = cleanString(id);
-
-  if (!matchId) {
-    return NextResponse.json({ error: "matchId is required" }, { status: 400 });
-  }
+  if (!isUuid(id)) return bad("Match not found.", 404);
+  const matchId = id;
 
   const myPetId = await getMyPetId(auth.user.id);
-  if (!myPetId) {
-    return NextResponse.json(
-      { error: "Nemaš ljubimca u profilu" },
-      { status: 400 }
-    );
-  }
+  if (!myPetId) return bad("You don't have a pet profile yet.");
 
-  // security: da ne čitaš tuđe chatove
-  /*const [m] = await db
-    .select({ id: matches.id })
-    .from(matches)
-    .where(
-      and(
-        eq(matches.id, matchId),
-        or(eq(matches.pet1Id, myPetId), eq(matches.pet2Id, myPetId))
-      )
-    );*/
+  // bezbednost: samo ucesnici meca mogu da citaju poruke
   const [m] = await db
     .select({
       id: matches.id,
@@ -67,15 +54,15 @@ export async function GET(
         or(eq(matches.pet1Id, myPetId), eq(matches.pet2Id, myPetId))
       )
     );
+
+  if (!m) return bad("Match not found.", 404);
+
   const otherPetId = m.pet1Id === myPetId ? m.pet2Id : m.pet1Id;
 
   const [other] = await db
-    .select({
-      id: pet.id,
-      ime: pet.ime,
-    })
+    .select({ id: pet.id, ime: pet.ime })
     .from(pet)
-    .where(eq(pet.id, otherPetId));//
+    .where(eq(pet.id, otherPetId));
 
   const [avatarRow] = await db
     .select({ url: petImages.url })
@@ -90,14 +77,6 @@ export async function GET(
     avatar: avatarRow?.url ?? null,
   };
 
-
-  if (!m) {
-    return NextResponse.json(
-      { error: "Match ne postoji ili nije tvoj" },
-      { status: 404 }
-    );
-  }
-
   const list = await db
     .select({
       id: messages.id,
@@ -109,13 +88,12 @@ export async function GET(
     .from(messages)
     .where(eq(messages.matchId, matchId))
     .orderBy(asc(messages.createdAt));
-  return NextResponse.json({ myPetId, otherPet, messages: list }, { status: 200 });
 
-  // return NextResponse.json({ myPetId, messages: list }, { status: 200 });
+  return NextResponse.json({ myPetId, otherPet, messages: list }, { status: 200 });
 }
 
 // =====================
-// POST /api/matches/:id/message  -> send message
+// POST /api/matches/:id/message  -> posalji poruku
 // body: { text: string }
 // =====================
 export async function POST(
@@ -126,28 +104,24 @@ export async function POST(
   if (!auth.ok) return auth.res;
 
   const { id } = await ctx.params;
-  const matchId = cleanString(id);
+  if (!isUuid(id)) return bad("Match not found.", 404);
+  const matchId = id;
 
-  if (!matchId) {
-    return NextResponse.json({ error: "matchId is required" }, { status: 400 });
-  }
+  // najvise 30 poruka u minutu
+  const lim = rateLimit(`msg:${auth.user.id}`, 30, 60 * 1000);
+  if (!lim.ok) return bad("You're sending messages too fast. Slow down a little.", 429);
 
-  const body = (await req.json().catch(() => null)) as null | { text?: string };
-  const text = cleanString(body?.text);
+  const body = await req.json().catch(() => null);
+  const text = str(body?.text);
 
-  if (!text) {
-    return NextResponse.json({ error: "Text is required" }, { status: 400 });
+  if (!text) return bad("Message can't be empty.");
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    return bad(`Message is too long (max ${MAX_MESSAGE_LENGTH} characters).`);
   }
 
   const myPetId = await getMyPetId(auth.user.id);
-  if (!myPetId) {
-    return NextResponse.json(
-      { error: "Nemaš ljubimca u profilu" },
-      { status: 400 }
-    );
-  }
+  if (!myPetId) return bad("You don't have a pet profile yet.");
 
-  // ownership match-a
   const [m] = await db
     .select({ id: matches.id })
     .from(matches)
@@ -158,20 +132,11 @@ export async function POST(
       )
     );
 
-  if (!m) {
-    return NextResponse.json(
-      { error: "Match ne postoji ili nije tvoj" },
-      { status: 404 }
-    );
-  }
+  if (!m) return bad("Match not found.", 404);
 
   const [inserted] = await db
     .insert(messages)
-    .values({
-      matchId,
-      senderPetId: myPetId,
-      text,
-    })
+    .values({ matchId, senderPetId: myPetId, text })
     .returning({
       id: messages.id,
       matchId: messages.matchId,

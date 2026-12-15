@@ -2,8 +2,14 @@ import * as jwt from "jsonwebtoken";
 
 export const AUTH_COOKIE = "auth";
 
-const JWT_SECRET = process.env.JWT_SECRET as jwt.Secret;
 const JWT_EXPIRES = process.env.JWT_EXPIRES ?? "7d";
+
+// tajna se cita pri svakom pozivu, i ako ne postoji, server odbija da radi
+function getSecret(): jwt.Secret {
+  const s = process.env.JWT_SECRET;
+  if (!s) throw new Error("JWT_SECRET is not set");
+  return s;
+}
 
 export type JwtUserClaims = {
   id: string;
@@ -14,30 +20,27 @@ export type JwtUserClaims = {
 };
 
 export function signAuthToken(claims: JwtUserClaims) {
-  // BITNO: setuj subject (sub) na user id
-  return jwt.sign(
-    { ...claims },
-    JWT_SECRET,
-    {
-      algorithm: "HS256",
-      expiresIn: JWT_EXPIRES as jwt.SignOptions["expiresIn"],
-      subject: claims.id,
-    }
-  );
+  return jwt.sign({ ...claims }, getSecret(), {
+    algorithm: "HS256",
+    expiresIn: JWT_EXPIRES as jwt.SignOptions["expiresIn"],
+    subject: claims.id,
+  });
 }
 
 export function verifyAuthToken(token: string): JwtUserClaims {
-  const payload = jwt.verify(token, JWT_SECRET) as jwt.JwtPayload & any;
+  // prihvatamo samo HS256 (nikad "none" ni drugi algoritam)
+  const payload = jwt.verify(token, getSecret(), {
+    algorithms: ["HS256"],
+  }) as jwt.JwtPayload & any;
 
-  // prihvati i sub i id (da ne pucaš na starim tokenima)
   const id = (payload.sub ?? payload.id) as string | undefined;
   const email = payload.email as string | undefined;
 
   if (!id || !email) throw new Error("invalid token");
 
   return {
-    id:payload.id ?? payload.sub,
-    email:payload.email,
+    id,
+    email,
     ime: payload.ime ?? payload.name,
     prezime: payload.prezime,
     uloga: payload.uloga ?? payload.role,

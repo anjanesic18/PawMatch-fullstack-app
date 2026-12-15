@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Fredoka, Figtree } from "next/font/google";
 import PhotoPicker from "@/components/PhotoPicker";
+import PhoneInput, { normalizePhone } from "@/components/PhoneInput";
+import { passwordRegex, PASSWORD_RULE_MESSAGE } from "@/lib/validation";
 import {
   RiArrowLeftLine,
   RiEyeLine,
@@ -15,22 +17,9 @@ import {
 const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"] });
 const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
-type MeResponse = {
-  user: {
-    id: string;
-    ime: string;
-    prezime: string;
-    email: string;
-    uloga: string;
-  };
-};
-
 const inputCls =
   "h-12 w-full rounded-2xl border border-[#0e3a61]/15 bg-white px-4 text-[15px] text-[#0e3a61] placeholder:text-[#0e3a61]/35 outline-none transition focus:border-[#fb8c46] focus:ring-2 focus:ring-[#fb8c46]/25";
 const labelCls = "mb-2 block text-[15px] font-medium text-[#0e3a61]/85";
-
-// uklanja razmake i crtice iz telefona
-const cleanPhone = (s: string) => s.replace(/[\s-]/g, "");
 
 export default function AccountSettingsForm() {
   const router = useRouter();
@@ -40,10 +29,15 @@ export default function AccountSettingsForm() {
   const [ime, setIme] = useState("");
   const [prezime, setPrezime] = useState("");
   const [email, setEmail] = useState("");
+  const [originalEmail, setOriginalEmail] = useState("");
   const [brojTelefona, setBrojTelefona] = useState("");
-    const [slika, setSlika] = useState("");
+  const [slika, setSlika] = useState("");
+  const [originalSlika, setOriginalSlika] = useState("");
+
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newPassword2, setNewPassword2] = useState("");
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
   const [showNewPwd, setShowNewPwd] = useState(false);
   const [showNewPwd2, setShowNewPwd2] = useState(false);
 
@@ -51,30 +45,27 @@ export default function AccountSettingsForm() {
   const [okMsg, setOkMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ====== PREFILL from /api/auth/me + user details ======
+
   useEffect(() => {
     async function load() {
       setLoadingMe(true);
       setErr("");
 
-      // 1) auth + basic info
-      const res = await fetch("/api/auth/me", { credentials: "include" });
+      const res = await fetch("/api/user/me", { credentials: "include" });
       if (!res.ok) {
         router.push("/login");
         return;
       }
-      const me: MeResponse = await res.json();
+      const data = await res.json();
+      const u = data?.user;
 
-      // 2) detalji user-a (da dobijemo brojTelefona)
-      const details = await fetch(`/api/admin/user/${me.user.id}`, {
-        credentials: "include",
-      }).then((r) => r.json());
-
-      setIme(details?.user?.ime ?? me.user.ime ?? "");
-      setPrezime(details?.user?.prezime ?? me.user.prezime ?? "");
-      setEmail(details?.user?.email ?? me.user.email ?? "");
-      setBrojTelefona(details?.user?.brojTelefona ?? "");
-            setSlika(details?.user?.slika ?? "");
+      setIme(u?.ime ?? "");
+      setPrezime(u?.prezime ?? "");
+      setEmail(u?.email ?? "");
+      setOriginalEmail(u?.email ?? "");
+      setBrojTelefona(normalizePhone(u?.brojTelefona ?? ""));
+      setSlika(u?.slika ?? "");
+      setOriginalSlika(u?.slika ?? "");
 
       setLoadingMe(false);
     }
@@ -82,65 +73,77 @@ export default function AccountSettingsForm() {
     load();
   }, [router]);
 
+  const emailChanged =
+    email.trim().toLowerCase() !== originalEmail.trim().toLowerCase();
+  const passwordChanging = !!newPassword || !!newPassword2;
+  // trenutna lozinka je potrebna samo za promenu e-maila ili lozinke
+  const needsCurrent = emailChanged || passwordChanging;
+
   const canSubmit = useMemo(() => {
     if (!ime.trim() || !prezime.trim()) return false;
     if (!email.trim()) return false;
-    if (!brojTelefona.trim()) return false;
-    if (!/^\+?\d{6,15}$/.test(cleanPhone(brojTelefona.trim()))) return false;
+    if (!/^\d{6,15}$/.test(brojTelefona)) return false;
+    if (needsCurrent && !currentPassword) return false;
     return true;
-  }, [ime, prezime, email, brojTelefona]);
+  }, [ime, prezime, email, brojTelefona, needsCurrent, currentPassword]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErr("");
     setOkMsg("");
 
-    setLoading(true);
-    try {
-      // opet uzmi me (da dobijemo id sigurno)
-      const meRes = await fetch("/api/auth/me", { credentials: "include" });
-      if (!meRes.ok) {
-        router.push("/login");
+    if (passwordChanging) {
+      if (newPassword !== newPassword2) {
+        setErr("The new passwords don't match.");
         return;
       }
-      const me: MeResponse = await meRes.json();
+      if (!passwordRegex.test(newPassword)) {
+        setErr(PASSWORD_RULE_MESSAGE);
+        return;
+      }
+    }
 
-      const payload: any = {
+    setLoading(true);
+    try {
+      const payload: Record<string, string> = {
         ime: ime.trim(),
         prezime: prezime.trim(),
         email: email.trim(),
-              brojTelefona: cleanPhone(brojTelefona.trim()),
-        slika,
+        brojTelefona,
       };
 
-      // lozinku šaljemo samo ako je korisnik uneo nešto
-      if (newPassword.trim() || newPassword2.trim()) {
-        if (newPassword !== newPassword2) {
-          setErr("The new passwords don't match.");
-          setLoading(false);
-          return;
-        }
+      // fotku saljemo samo ako je promenjena
+      if (slika && slika !== originalSlika) payload.slika = slika;
+
+      if (needsCurrent) payload.currentPassword = currentPassword;
+      if (passwordChanging) {
         payload.newPassword = newPassword;
         payload.newPassword2 = newPassword2;
       }
 
-      const res = await fetch(`/api/admin/user/${me.user.id}`, {
+      const res = await fetch("/api/user/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(payload),
       });
 
+      const data = await res.json().catch(() => null);
+
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
         setErr(data?.error ?? "Couldn't update your details.");
         return;
       }
 
+      setOriginalEmail(data?.user?.email ?? email.trim());
+      setOriginalSlika(slika);
       setOkMsg("Saved");
+      setCurrentPassword("");
       setNewPassword("");
       setNewPassword2("");
       router.refresh();
+    } catch {
+      setErr("Couldn't update your details.");
     } finally {
       setLoading(false);
     }
@@ -182,7 +185,7 @@ export default function AccountSettingsForm() {
     <main className={frame}>
       {Header}
 
-           <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         <div className="mb-1 flex justify-center">
           <PhotoPicker
             value={slika}
@@ -229,13 +232,7 @@ export default function AccountSettingsForm() {
 
         <div>
           <label className={labelCls}>Phone number</label>
-          <input
-            type="tel"
-            value={brojTelefona}
-            onChange={(e) => setBrojTelefona(e.target.value)}
-            placeholder="+381 60 123 4567"
-            className={inputCls}
-          />
+          <PhoneInput value={brojTelefona} onChange={setBrojTelefona} />
         </div>
 
         <div className="mt-2">
@@ -246,6 +243,7 @@ export default function AccountSettingsForm() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="New password"
+              autoComplete="new-password"
               className={`${inputCls} pr-12`}
             />
             <button
@@ -267,6 +265,7 @@ export default function AccountSettingsForm() {
               value={newPassword2}
               onChange={(e) => setNewPassword2(e.target.value)}
               placeholder="Re-enter new password"
+              autoComplete="new-password"
               className={`${inputCls} pr-12`}
             />
             <button
@@ -282,6 +281,33 @@ export default function AccountSettingsForm() {
             Leave both empty to keep your current password.
           </p>
         </div>
+
+        {needsCurrent && (
+          <div>
+            <label className={labelCls}>Current password</label>
+            <div className="relative">
+              <input
+                type={showCurrentPwd ? "text" : "password"}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Current password"
+                autoComplete="current-password"
+                className={`${inputCls} pr-12`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPwd((s) => !s)}
+                aria-label="Toggle password visibility"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0e3a61]/50"
+              >
+                {showCurrentPwd ? <RiEyeOffLine size={20} /> : <RiEyeLine size={20} />}
+              </button>
+            </div>
+            <p className="mt-2 text-[12px] text-[#0e3a61]/50">
+              Needed to change your e-mail or password.
+            </p>
+          </div>
+        )}
 
         {err && (
           <p className="flex items-center gap-1.5 text-[13px] text-[#b8452f]">

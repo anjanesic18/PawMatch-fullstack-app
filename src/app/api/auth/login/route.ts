@@ -1,82 +1,81 @@
+export const runtime = "nodejs";
+
+import { NextResponse } from "next/server";
+import { sql } from "drizzle-orm";
+import bcrypt from "bcrypt";
+
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { AUTH_COOKIE, cookieOpts, signAuthToken } from "@/lib/auth";
-import bcrypt from "bcrypt";
-import { eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
+import { normalizeEmail } from "@/lib/validation";
+import { clientIp, rateLimit, resetRateLimit } from "@/lib/rate-limit";
 
-export const runtime = "nodejs";
-export { NextResponse } from "next/server";
+const WRONG = "Wrong e-mail or password.";
+const WINDOW_MS = 15 * 60 * 1000;
 
+// laznu lozinku poredimo i kad e-mail ne postoji, da odgovor traje isto
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
-
-type Body = { //tip podataka u parametrima
-    email: string;
-    password: string;
-
-};
-// req sta klijent salje
-export async function POST(req: Request) { //zato sto kreiramo neki obj koji je jwt token
-    // 1. parse request
-    const { email, password } = (await req.json()) as Body; // ono sto je stiglo od klijenta
-
-    //2. validate input
-    if (!email?.trim() || !password) {
-        return NextResponse.json(
-            { error: "Niste uneli email ili lozinku" },
-            { status: 401 } // korisnik nije uneo dobre kredencijale i nema pristup nicemu
-        );
-    }
-
-
-    //3. trazim usera po emailu
-    const [u] = await db
-        .select({
-            id: user.id,
-            email: user.email,
-            passHash: user.passHash,
-            ime: user.ime,
-            prezime: user.prezime,
-            uloga: user.uloga,
-        })
-        .from(user)
-        .where(eq(user.email, email)); //eq je equals
-
-
-    if (!u) { //ako nema usera sa tim emailom opet vracamo 401
-        return NextResponse.json({ error: "Pogresan email ili lozinka" }, { status: 401 });
-    }
-
-    //4. ako ima usera dodatno treba da proverimo lozinku, prvo da je desifrujem
-    const ok = await bcrypt.compare(password, u.passHash);
-    if (!ok) {
-        return NextResponse.json({ error: "Pogresan email ili lozinka" }, { status: 401 });
-    }
-    // 5. sign JWT kreiram token, 
-    const token = signAuthToken({
-        id: u.id,
-        email: u.email,
-        ime: u.ime ?? undefined,
-        prezime: u.prezime ?? undefined,
-        uloga: u.uloga ?? undefined
-    });
-
-    // 6. set cookie with awt, korisniku vracamo token da bi mogao da upravlja
-    const res = NextResponse.json({
-        id: u.id,                     // OBAVEZNO
-        email: u.email,                // OBAVEZNO
-        ime: `${u.ime} ${u.prezime}`, // opciono
-        uloga: u.uloga,
-    });
-    res.cookies.set(AUTH_COOKIE, token, cookieOpts()); // u njegove kolacice stavimo kolacic za autentifikaciju,
-    // pozivamo funkciju sa cookieparam
-
-
-    //vracanje json user podataka
-    return res;
-
+function fail(error: string, status: number, headers?: Record<string, string>) {
+  return NextResponse.json({ error }, { status, headers });
 }
 
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return fail("Invalid request.", 400);
 
+  const email = normalizeEmail(body.email);
+  const password = typeof body.password === "string" ? body.password : "";
 
+  if (!email || !password) return fail("Enter your e-mail and password.", 400);
 
+  // ograniÄenje pokusaja: po IP adresi i po e-mailu
+  const emailKey = `login-email:${email}`;
+  const ipLimit = rateLimit(`login-ip:${clientIp(req)}`, 30, WINDOW_MS);
+  const emailLimit = rateLimit(emailKey, 5, WINDOW_MS);
+
+  if (!ipLimit.ok || !emailLimit.ok) {
+    const wait = Math.max(ipLimit.retryAfterSec, emailLimit.retryAfterSec);
+    return fail(
+      `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.`,
+      429,
+      { "Retry-After": String(wait) }
+    );
+  }
+
+  const [u] = await db
+    .select({
+      id: user.id,
+      email: user.email,
+      passHash: user.passHash,
+      ime: user.ime,
+      prezime: user.prezime,
+      uloga: user.uloga,
+    })
+    .from(user)
+    .where(sql`lower(${user.email}) = ${email}`)
+    .limit(1);
+
+  const ok = await bcrypt.compare(password, u?.passHash ?? DUMMY_HASH);
+  if (!u || !ok) return fail(WRONG, 401);
+
+  // uspesna prijava: brojac za ovaj e-mail krece iznova
+  resetRateLimit(emailKey);
+
+  const token = signAuthToken({
+    id: u.id,
+    email: u.email,
+    ime: u.ime ?? undefined,
+    prezime: u.prezime ?? undefined,
+    uloga: u.uloga ?? undefined,
+  });
+
+  const res = NextResponse.json({
+    id: u.id,
+    email: u.email,
+    ime: `${u.ime} ${u.prezime}`,
+    uloga: u.uloga,
+  });
+  res.cookies.set(AUTH_COOKIE, token, cookieOpts());
+  return res;
+}

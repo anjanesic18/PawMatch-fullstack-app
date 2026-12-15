@@ -13,6 +13,7 @@ type Props = {
   loading?: boolean;
   confirmLabel?: string;
   loadingLabel?: string;
+    children?: React.ReactNode;
 };
 
 export default function ConfirmDeleteModal({
@@ -24,6 +25,7 @@ export default function ConfirmDeleteModal({
   loading,
   confirmLabel = "Delete",
   loadingLabel = "Deleting...",
+    children,
 }: Props) {
   if (!open) return null;
 
@@ -34,6 +36,7 @@ export default function ConfirmDeleteModal({
           {title}
         </h2>
         <p className="mt-2 text-[14px] leading-relaxed text-[#0e3a61]/70">{description}</p>
+                {children}
 
         <div className="mt-6 flex gap-3">
           <button

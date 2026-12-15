@@ -65,6 +65,7 @@ export default function AdminUsersTable({
   // detalji korisnika (prozor odozdo)
   const [openId, setOpenId] = useState<string | null>(null);
   const [petImg, setPetImg] = useState("");
+    const [ownerImg, setOwnerImg] = useState("");
 
   const openUser = items.find((u) => u.id === openId) ?? null;
   const openPet = openUser ? pets.find((p) => p.vlasnikId === openUser.id) ?? null : null;
@@ -86,6 +87,24 @@ export default function AdminUsersTable({
       cancelled = true;
     };
   }, [openPet?.id]);
+    // fotka vlasnika se uƒçita tek kad se otvori korisnik (samo admin sme da je vidi)
+  useEffect(() => {
+    setOwnerImg("");
+    if (!openId) return;
+
+    let cancelled = false;
+    fetch(`/api/admin/user/${openId}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (!cancelled) setOwnerImg(j?.slika ?? "");
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [openId]);
+
 
   // ====== DELETE USER ======
   async function deleteUser(userId: string) {
@@ -222,6 +241,19 @@ export default function AdminUsersTable({
             <h3 className="mt-5 text-[13px] font-semibold uppercase tracking-wide text-[#f97d2b]">
               Owner
             </h3>
+                        <div className="mt-3 flex justify-center">
+              {ownerImg ? (
+                <img
+                  src={ownerImg}
+                  alt="Owner"
+                  className="h-28 w-28 rounded-full border-2 border-[#f97d2b] object-cover"
+                />
+              ) : (
+                <div className="grid h-28 w-28 place-items-center rounded-full border border-dashed border-[#0e3a61]/25 text-center text-[12px] text-[#0e3a61]/50">
+                  No photo
+                </div>
+              )}
+            </div>
             <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4">
               <Info label="First name" value={openUser.ime} />
               <Info label="Last name" value={openUser.prezime} />

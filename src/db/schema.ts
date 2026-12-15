@@ -29,6 +29,7 @@ export const user = pgTable("users", {
     email: varchar("email", { length: 255 }).notNull().unique(), // NE MOGU POSTOJATI 2 NALOGA SA ISTIM EMAILOM
     passHash: varchar("pass_hash", { length: 255 }).notNull(),
     brojTelefona: varchar("broj_telefona", { length: 30 }),
+        slika: text("slika"),
     createdAt: timestamp("created_at").defaultNow(),
     // Lokacija korisnika (za mapu)
     locationLat: doublePrecision("location_lat"),
